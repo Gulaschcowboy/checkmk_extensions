@@ -42,7 +42,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPSHandler, Request, build_opener
 
-VERSION = "0.9.0"
+VERSION = "0.9.1-b1"
+JOBS_PER_TYPE = 10  # newest finished/active jobs kept per subclient and job type
 MAX_JOB_PAGES = 100
 TLOG_LEVEL = "transaction log"
 DDP_APP = "distributed data platforms"
@@ -314,9 +315,19 @@ def collect_jobs(c: Client, lookback: int, page_size: int, skip_ddp: bool = Fals
             stats["no_subclient"] += 1
             continue
         items.setdefault(item, []).append(compact_job(s))
+    # Keep the newest jobs per job type, not per subclient: e.g. Exchange Mailbox runs
+    # frequent "Live Update" jobs besides the actual "Archive" backup, which must not be
+    # pushed out of the list.
     for lst in list(items.values()) + list(tlog_items.values()):
         lst.sort(key=lambda j: j["id"] or 0, reverse=True)
-        del lst[10:]
+        kept: dict[str, int] = {}
+        keep = []
+        for j in lst:
+            n = kept.get(j.get("type") or "", 0)
+            if n < JOBS_PER_TYPE:
+                kept[j.get("type") or ""] = n + 1
+                keep.append(j)
+        lst[:] = keep
     return {"lookback": lookback, "items": items, "tlog_items": tlog_items, "stats": stats}, stats
 
 

@@ -211,14 +211,35 @@ def discover_jobs(section) -> DiscoveryResult:
             yield Service(item=item)
 
 
+def _job_types(jobs: list[dict]) -> list[str]:
+    """Job types of a job list in order of their newest job (e.g. 'Archive' and 'Live Update')."""
+    types: list[str] = []
+    for job in jobs:
+        jtype = job.get("type") or ""
+        if jtype not in types:
+            types.append(jtype)
+    return types
+
+
 def _check_job_list(jobs: list[dict], params, now: float, lookback: int, *, what: str, levels_key: str,
                     metric: str, success_label: str, running_in_summary: bool) -> CheckResult:
-    """Last finished job, active jobs, age of the last successful job and history of one job list."""
+    """Last finished job, active jobs, age of the last successful job and history of one job list.
+
+    Some agents run jobs of different types for the same subclient, e.g. Exchange Mailbox
+    with 'Archive' (the actual backup) and the much shorter 'Live Update'. Each job type is
+    evaluated on its own, otherwise a successful job of one type hides a failed job of the
+    other one depending on which finished last.
+    """
     finished = [j for j in jobs if j.get("end")]
     running = [j for j in jobs if not j.get("end")]
+    types = _job_types(finished)
+    per_type = len(types) > 1
 
-    if finished:
-        last = finished[0]
+    if not finished:
+        yield Result(state=State.OK, summary=f"No finished {what}job within the lookback period yet")
+    for jtype in types:
+        last = next(j for j in finished if (j.get("type") or "") == jtype)
+        tname = f"{jtype or 'unknown type'} " if per_type else ""
         state = State(params.get(job_status_key(last.get("status", "")), 1))
         yield Result(
             state=state,
@@ -227,9 +248,8 @@ def _check_job_list(jobs: list[dict], params, now: float, lookback: int, *, what
         )
         if last.get("pending"):
             yield Result(state=State.OK, notice=f"Reason: {_oneline(last['pending'], 500)}")
-        yield Result(state=State.OK, notice=f"Last {what}job run time: {render.timespan(last.get('elapsed') or 0)}")
-    else:
-        yield Result(state=State.OK, summary=f"No finished {what}job within the lookback period yet")
+        yield Result(state=State.OK,
+                     notice=f"Last {tname}{what}job run time: {render.timespan(last.get('elapsed') or 0)}")
 
     for job in running:
         pct = f", {job['percent']}%" if job.get("percent") is not None else ""
@@ -238,22 +258,37 @@ def _check_job_list(jobs: list[dict], params, now: float, lookback: int, *, what
                 f"{render.timespan(job.get('elapsed') or 0)}{pending}")
         yield Result(state=State.OK, summary=text) if running_in_summary else Result(state=State.OK, notice=text)
 
-    success = next((j for j in finished if _is_success(j.get("status", ""))), None)
-    if success:
-        yield from check_levels(
-            _age(success["end"], now),
-            levels_upper=_levels(params, levels_key),
-            metric_name=metric,
-            render_func=render.timespan,
-            label=success_label,
-        )
-    elif finished:
-        yield Result(state=State(params.get("state_no_success", 1)),
-                     summary=f"No successful {what}job within the lookback period ({render.timespan(lookback)})")
+    # One metric per service: with several job types it carries the oldest of the
+    # last successful jobs, i.e. the age that matters for the levels.
+    ages: list[float] = []
+    for jtype in types:
+        typed = [j for j in finished if (j.get("type") or "") == jtype]
+        tname = f"{jtype or 'unknown type'} " if per_type else ""
+        success = next((j for j in typed if _is_success(j.get("status", ""))), None)
+        if success:
+            age = _age(success["end"], now)
+            ages.append(age)
+            label = f"{success_label} ({jtype or 'unknown type'})" if per_type else success_label
+            yield from check_levels(
+                age,
+                levels_upper=_levels(params, levels_key),
+                metric_name=None if per_type else metric,
+                render_func=render.timespan,
+                label=label,
+            )
+        else:
+            yield Result(state=State(params.get("state_no_success", 1)),
+                         summary=(f"No successful {tname}{what}job within the lookback period "
+                                  f"({render.timespan(lookback)})"))
+    if per_type and ages:
+        yield Metric(metric, max(ages))
 
-    history = ", ".join(f"{j.get('id')}: {j.get('status')}" for j in finished[:10])
-    if history:
-        yield Result(state=State.OK, notice=f"Recent {what}jobs: {history}")
+    for jtype in types if per_type else [None]:
+        typed = finished if jtype is None else [j for j in finished if (j.get("type") or "") == jtype]
+        tname = f"{jtype or 'unknown type'} " if jtype is not None else ""
+        history = ", ".join(f"{j.get('id')}: {j.get('status')}" for j in typed[:10])
+        if history:
+            yield Result(state=State.OK, notice=f"Recent {tname}{what}jobs: {history}")
 
 
 def check_jobs(item: str, params, section) -> CheckResult:

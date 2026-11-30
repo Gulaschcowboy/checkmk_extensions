@@ -11,6 +11,13 @@ description:
  ruleset "Commvault jobs per subclient"). Running jobs are shown with progress
  and runtime. Optionally the age of the last successful job can be checked.
 
+ If a subclient runs jobs of different job types (e.g. Exchange Mailbox with
+ "Archive" and "Live Update"), the last job and the age of the last successful
+ job are evaluated per job type and the worst state wins. This way a successful
+ short job of one type cannot hide a failed or erroneous job of another type.
+ The age metric then carries the oldest of the per-type values. The special
+ agent keeps the newest 10 jobs per subclient and job type.
+
  If no job ran within the lookback period the service goes WARN
  (configurable). Restore jobs and jobs without subclient (aux copy, DDB, data
  aging) are ignored.
