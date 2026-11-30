@@ -46,8 +46,8 @@ differ from the VM names.
 ## Installation
 
 ```bash
-mkp add commvault_rest-0.9.0.mkp
-mkp enable commvault_rest 0.9.0
+mkp add commvault_rest-0.9.1.mkp
+mkp enable commvault_rest 0.9.1
 ```
 
 ## Configuration
@@ -78,4 +78,5 @@ expertise.
 
 ## Changelog
 
+- **0.9.1** — Jobs of different types for the same subclient (e.g. Exchange Mailbox "Archive" and "Live Update") are evaluated per job type, worst state wins; a successful job of one type no longer hides a failed or erroneous job of another type. The special agent keeps the newest 10 jobs per subclient and job type.
 - **0.9.0** — first release (beta, see note above).

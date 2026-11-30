@@ -42,7 +42,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPSHandler, Request, build_opener
 
-VERSION = "0.9.1-b1"
+VERSION = "0.9.1"
 JOBS_PER_TYPE = 10  # newest finished/active jobs kept per subclient and job type
 MAX_JOB_PAGES = 100
 TLOG_LEVEL = "transaction log"
