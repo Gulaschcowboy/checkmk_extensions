@@ -63,6 +63,11 @@ def check_hermes_dashboard(params, section):
     if gateway_busy is not None:
         yield Result(state=State.OK, notice="Gateway busy: %s" % gateway_busy)
 
+    login_error = section.get("_login_error")
+    if login_error:
+        yield Result(state=State.WARN,
+                     summary="Dashboard login failed, details limited: %s" % login_error)
+
 
 check_plugin_hermes_dashboard = CheckPlugin(
     name="hermes_dashboard",
@@ -134,6 +139,15 @@ def discover_hermes_dashboard_platform(section):
 
 def check_hermes_dashboard_platform(item, params, section):
     platforms = section.get("gateway_platforms") if section else None
+    if section and "_error" not in section and "gateway_platforms" not in section:
+        # Webapp surface hides platform details from signed-out callers.
+        hint = "Platform details hidden: dashboard requires sign-in"
+        if section.get("_login_error"):
+            hint += " (%s)" % section["_login_error"]
+        else:
+            hint += " (configure dashboard login credentials in the special agent rule)"
+        yield Result(state=State.UNKNOWN, summary=hint)
+        return
     if not isinstance(platforms, dict) or item not in platforms:
         yield Result(state=State.UNKNOWN, summary="Platform not reported")
         return
@@ -141,16 +155,22 @@ def check_hermes_dashboard_platform(item, params, section):
     pstate = info.get("state", "unknown")
     state_map = {
         "connected": State.OK,
+        "running": State.OK,
+        "ok": State.OK,
+        "disabled": State.OK,
         "connecting": State.WARN,
+        "retrying": State.WARN,
+        "paused": State.WARN,
         "disconnected": State(params.get("state_disconnected", 2)),
         "error": State.CRIT,
+        "fatal": State.CRIT,
     }
     state = state_map.get(str(pstate).lower(), State.WARN)
     summary = "State: %s" % pstate
     err_code = info.get("error_code")
     err_msg = info.get("error_message")
     if err_code or err_msg:
-        summary += " (%s: %s)" % (err_code, err_msg)
+        summary += " (%s)" % ": ".join(str(x) for x in (err_code, err_msg) if x)
         state = State.worst(state, State.CRIT)
     yield Result(state=state, summary=summary)
 

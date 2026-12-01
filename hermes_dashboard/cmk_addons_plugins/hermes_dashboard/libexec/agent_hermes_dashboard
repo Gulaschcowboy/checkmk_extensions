@@ -26,10 +26,15 @@ second section:
 
 This requires the SAME username/password that unlocks the dashboard's web
 UI login (``dashboard.basic_auth`` in config.yaml or the
-``HERMES_DASHBOARD_BASIC_AUTH_PASSWORD(_HASH)`` env var) -- this is a
-different auth layer than the optional HTTP basic-auth header used against
-``/api/status`` above (that one is for a reverse proxy in front of the
-dashboard, not the dashboard's own login).
+``HERMES_DASHBOARD_BASIC_AUTH_PASSWORD(_HASH)`` env var).
+
+When credentials are configured the agent also logs in BEFORE querying
+``/api/status``: since the gateway migration the dashboard port is served
+by the gateway's Webapp, which returns only liveness keys (no
+``gateway_platforms``, ``active_sessions``, ...) to signed-out callers. If
+the login fails, ``/api/status`` is fetched anonymously (with the optional
+HTTP basic-auth header for a reverse proxy) and the login error is passed
+on as ``_login_error``.
 """
 import argparse
 import http.cookiejar
@@ -77,16 +82,14 @@ def _ssl_context(no_cert_check):
     return ctx
 
 
-def fetch_usage(base_url, username, password, days, timeout, ssl_context):
-    """Log in via the dashboard's password-auth gate and fetch usage data.
+def login(base_url, username, password, timeout, ssl_context):
+    """Log in via the dashboard's password-auth gate (provider "basic").
 
-    Returns the parsed JSON payload from ``/api/analytics/usage``, or a
-    dict with an ``_error`` key on any failure (bad credentials, provider
-    unreachable, rate-limited, ...). Never raises -- this is best-effort
-    telemetry, not core status.
+    Returns ``(opener, None)`` with a cookie-carrying opener on success, or
+    ``(None, error_text)`` on failure. Never raises.
     """
     if not username or not password:
-        return {"_error": "username/password required for --fetch-usage"}
+        return None, "username/password not configured"
 
     jar = http.cookiejar.CookieJar()
     handlers = [HTTPCookieProcessor(jar)]
@@ -110,9 +113,22 @@ def fetch_usage(base_url, username, password, days, timeout, ssl_context):
         with opener.open(login_req, timeout=timeout) as resp:
             resp.read()
     except HTTPError as exc:
-        return {"_error": "login failed: HTTP %s" % exc.code}
+        return None, "login failed: HTTP %s" % exc.code
     except URLError as exc:
-        return {"_error": "login unreachable: %s" % exc}
+        return None, "login unreachable: %s" % exc
+    return opener, None
+
+
+def fetch_usage(base_url, opener, login_error, days, timeout):
+    """Fetch usage data with an already logged-in session opener.
+
+    Returns the parsed JSON payload from ``/api/analytics/usage``, or a
+    dict with an ``_error`` key on any failure (bad credentials, provider
+    unreachable, rate-limited, ...). Never raises -- this is best-effort
+    telemetry, not core status.
+    """
+    if opener is None:
+        return {"_error": login_error or "login failed"}
 
     usage_req = Request(
         "%s/api/analytics/usage?days=%d" % (base_url, days),
@@ -135,30 +151,52 @@ def main(argv=None):
 
     ssl_context = _ssl_context(args.no_cert_check)
 
-    req = Request(url, method="GET")
-    if args.username:
-        creds = "%s:%s" % (args.username, args.password or "")
-        token = base64.b64encode(creds.encode("utf-8")).decode("ascii")
-        req.add_header("Authorization", "Basic %s" % token)
+    # Since the gateway migration the dashboard port is served by the
+    # gateway's Webapp, which answers a signed-out /api/status caller with
+    # liveness keys only (no gateway_platforms, active_sessions,
+    # can_update_hermes, gateway_mode, ...). With credentials configured we
+    # therefore log in first and query /api/status with the session cookie.
+    session, login_error = (None, None)
+    if args.username and args.password:
+        session, login_error = login(
+            base_url, args.username, args.password, args.timeout, ssl_context,
+        )
 
-    try:
-        open_kwargs = {"timeout": args.timeout}
-        if ssl_context is not None:
-            open_kwargs["context"] = ssl_context
-        with urlopen(req, **open_kwargs) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (HTTPError, URLError, ValueError) as exc:
-        emit("hermes_dashboard", {"_error": str(exc)})
-        payload = None
-        status_failed = True
-    else:
-        emit("hermes_dashboard", payload)
-        status_failed = False
+    status_failed = False
+    payload = None
+    if session is not None:
+        try:
+            with session.open(Request(url, method="GET"), timeout=args.timeout) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+        except (HTTPError, URLError, ValueError) as exc:
+            login_error = "authenticated status fetch failed: %s" % exc
+
+    if payload is None:
+        # Anonymous (or reverse-proxy basic-auth) fallback.
+        req = Request(url, method="GET")
+        if args.username:
+            creds = "%s:%s" % (args.username, args.password or "")
+            token = base64.b64encode(creds.encode("utf-8")).decode("ascii")
+            req.add_header("Authorization", "Basic %s" % token)
+        try:
+            open_kwargs = {"timeout": args.timeout}
+            if ssl_context is not None:
+                open_kwargs["context"] = ssl_context
+            with urlopen(req, **open_kwargs) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+        except (HTTPError, URLError, ValueError) as exc:
+            payload = {"_error": str(exc)}
+            status_failed = True
+        else:
+            if login_error and isinstance(payload, dict):
+                payload["_login_error"] = login_error
+
+    emit("hermes_dashboard", payload)
 
     if args.fetch_usage:
-        usage_payload = fetch_usage(
-            base_url, args.username, args.password, args.usage_days, args.timeout, ssl_context,
-        )
+        if session is None and not (args.username and args.password):
+            login_error = "username/password required for --fetch-usage"
+        usage_payload = fetch_usage(base_url, session, login_error, args.usage_days, args.timeout)
         emit("hermes_dashboard_usage", usage_payload)
 
     # /api/status is the mandatory endpoint this special agent exists for --

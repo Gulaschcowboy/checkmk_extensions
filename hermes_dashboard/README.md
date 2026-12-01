@@ -95,6 +95,13 @@ docs) exposes more that could become additional checks later, e.g.:
 
 ## Changelog
 
+- 1.2.2: Hermes 0.23+ compatibility. The dashboard port is now
+  served by the gateway's Webapp, which hides `gateway_platforms`,
+  `active_sessions` etc. from signed-out callers (platform services went
+  UNKNOWN "Platform not reported"). With credentials configured the
+  special agent now logs in before querying `/api/status`; a failed login
+  is shown as WARN on "Hermes Dashboard". New platform states `running`,
+  `retrying`, `paused`, `disabled`, `fatal` are mapped.
 - 1.2.1: Fix metric-name collision (`active_sessions` renamed to
   `hermes_dashboard_active_sessions` to avoid clashing with
   `cmk.plugins.citrix.graphing.active_sessions`).
