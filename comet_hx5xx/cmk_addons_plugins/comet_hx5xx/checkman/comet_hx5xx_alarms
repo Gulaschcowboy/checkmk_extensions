@@ -1,0 +1,21 @@
+title: Comet Hx5xx: Device alarms
+agents: snmp
+catalog: hw/environment/comet
+license: GPLv2
+distribution: check_mk
+
+description:
+ This check summarizes all alarms the Comet Hx5xx device reports itself
+ (alarm 1/2 for each measurement channel and binary input alarms). It also
+ shows device name, type and serial number. Default: active alarm 1 is
+ {WARN}, alarm 2 and binary input alarms are {CRIT}.
+
+ Supported devices: Comet Hx5xx series (H0530, H3530, H3531, H4531,
+ H7530, H7531, including the R variants), detected via sysObjectID
+ .1.3.6.1.4.1.22626.1.2.
+
+item:
+ This check has no item.
+
+discovery:
+ One service per device.

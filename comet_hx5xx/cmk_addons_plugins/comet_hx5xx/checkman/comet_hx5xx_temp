@@ -1,0 +1,23 @@
+title: Comet Hx5xx: Temperature
+agents: snmp
+catalog: hw/environment/comet
+license: GPLv2
+distribution: check_mk
+
+description:
+ This check monitors the temperature channels of Comet Hx5xx sensors
+ (temperature channel and a computed dew point). Levels are taken from the
+ generic temperature rule; without rule the alarm limits configured on the
+ device (alarm 1/2 of type high/low) are used as device levels.
+ A sensor error (value "Error N") results in {UNKNOWN}.
+
+ Supported devices: Comet Hx5xx series (H0530, H3530, H3531, H4531,
+ H7530, H7531, including the R variants), detected via sysObjectID
+ .1.3.6.1.4.1.22626.1.2.
+
+item:
+ {Temperature} for the temperature channel, {Temperature dew point} for a
+ computed dew point. The service name is the item itself.
+
+discovery:
+ One service per temperature channel with a valid unit.

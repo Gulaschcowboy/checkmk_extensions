@@ -1,0 +1,25 @@
+{'author': 'Alex Wilms',
+ 'description': 'SNMP monitoring for Comet Hx5xx sensors (H0530, H3530, H3531, '
+                'H4531, H7530, H7531 incl. R variants): temperature, relative '
+                'humidity, computed value (dew point, absolute/specific '
+                'humidity, mixing ratio, enthalpy), atmospheric pressure '
+                '(H7530/H7531), binary inputs, optional relays and device '
+                'alarm states. Without configured levels the alarm limits of '
+                'the device are used.',
+ 'download_url': 'https://github.com/Gulaschcowboy/checkmk_extensions',
+ 'files': {'cmk_addons_plugins': ['comet_hx5xx/agent_based/comet_hx5xx.py',
+                                  'comet_hx5xx/checkman/comet_hx5xx_alarms',
+                                  'comet_hx5xx/checkman/comet_hx5xx_bin',
+                                  'comet_hx5xx/checkman/comet_hx5xx_computed',
+                                  'comet_hx5xx/checkman/comet_hx5xx_humidity',
+                                  'comet_hx5xx/checkman/comet_hx5xx_pressure',
+                                  'comet_hx5xx/checkman/comet_hx5xx_relay',
+                                  'comet_hx5xx/checkman/comet_hx5xx_temp',
+                                  'comet_hx5xx/graphing/comet_hx5xx.py',
+                                  'comet_hx5xx/rulesets/comet_hx5xx.py']},
+ 'name': 'comet_hx5xx',
+ 'title': 'Comet Hx5xx SNMP sensors (H3531 & co.)',
+ 'version': '1.0.0',
+ 'version.min_required': '2.3.0p1',
+ 'version.packaged': 'hermes',
+ 'version.usable_until': None}
