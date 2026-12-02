@@ -15,7 +15,7 @@ Special agent for a Commvault CommServe, using its REST API (Command Center API)
 | Service | Content |
 |---------|---------|
 | `Commvault CommServe` | Result of the agent run: login, CommServe host name and version, errors of single API query groups (a failed group makes its services UNKNOWN), truncated job list, skipped jobs, agent run time |
-| `Commvault Job <subclient>` | Last backup job per subclient within the lookback period: state mapping per job status (configurable), running jobs with progress and runtime, optional age of the last successful job. SQL transaction log jobs are evaluated separately in the same service (own status and age levels, default WARN 6 h / CRIT 12 h). |
+| `Commvault Job <subclient>` | Last backup job per subclient within the lookback period: state mapping per job status (configurable), running jobs with progress and runtime, optional age of the last successful job (levels and metric per job type, e.g. weekly Synthetic Full). SQL transaction log jobs are evaluated separately in the same service (own status and age levels, default WARN 6 h / CRIT 12 h). |
 | `Commvault Active Jobs` | Currently active jobs with runtime (levels in general and per job type) and wait/pending reason |
 | `Commvault Storage Pool <name>` | Storage pool status and capacity, using Checkmk's filesystem levels and trends |
 | `Commvault VMs` | Summary of the virtual machines known to Commvault: number of VMs per SLA and protection status |
@@ -46,8 +46,8 @@ differ from the VM names.
 ## Installation
 
 ```bash
-mkp add commvault_rest-0.9.1.mkp
-mkp enable commvault_rest 0.9.1
+mkp add commvault_rest-0.9.2.mkp
+mkp enable commvault_rest 0.9.2
 ```
 
 ## Configuration
@@ -78,5 +78,6 @@ expertise.
 
 ## Changelog
 
+- **0.9.2** — `Commvault Job`: levels for the age of the last successful job can be set per job type (rule option "Maximum age of the last successful job per job type", e.g. weekly "Synthetic Full"; job types without own levels use the global levels), optionally with a state if no job of an expected type is within the lookback period (set the lookback to 9–10 days for weekly jobs). One age metric per job type (Backup, Synthetic Full, Archive, Live Update, other types); Virtual Server types like "VM Admin Job(Backup)" use the metric of the type in parentheses. Note: `commvault_rest_backup_age` is no longer the oldest value over all job types; existing graph history is not migrated.
 - **0.9.1** — Jobs of different types for the same subclient (e.g. Exchange Mailbox "Archive" and "Live Update") are evaluated per job type, worst state wins; a successful job of one type no longer hides a failed or erroneous job of another type. The special agent keeps the newest 10 jobs per subclient and job type.
 - **0.9.0** — first release (beta, see note above).
