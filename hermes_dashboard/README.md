@@ -95,6 +95,10 @@ docs) exposes more that could become additional checks later, e.g.:
 
 ## Changelog
 
+- 1.2.3: Security fix. The dashboard password is no longer put on the
+  special agent's command line in plain text; the server side call passes
+  a password store reference (`--password-id`) and the agent resolves it
+  itself, so the secret does not show up in the process list.
 - 1.2.2: Hermes 0.23+ compatibility. The dashboard port is now
   served by the gateway's Webapp, which hides `gateway_platforms`,
   `active_sessions` etc. from signed-out callers (platform services went

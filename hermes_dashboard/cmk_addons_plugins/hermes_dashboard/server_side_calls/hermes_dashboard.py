@@ -33,7 +33,10 @@ def _commands(params: HermesDashboardParams, host_config: HostConfig
     if params.username:
         args += ["--username", params.username]
     if params.password is not None:
-        args += ["--password", params.password.unsafe()]
+        # Pass a password store reference; the core substitutes "<id>:<file>"
+        # and the agent decrypts it itself, so the secret never appears in the
+        # process list or the fetcher configuration.
+        args += ["--password-id", params.password]
     if params.fetch_usage:
         args += ["--fetch-usage", "--usage-days", str(params.usage_days)]
     if params.no_cert_check:
