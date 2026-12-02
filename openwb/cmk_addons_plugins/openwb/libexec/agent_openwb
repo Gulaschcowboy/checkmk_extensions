@@ -56,7 +56,12 @@ def parse_args(argv):
     p.add_argument("--no-cert-check", action="store_true",
                    help="Disable TLS certificate verification (self-signed, only with --https)")
     p.add_argument("--username", default=None, help="Optional openWB username")
-    p.add_argument("--password", default=None, help="Optional openWB password")
+    p.add_argument("--password", default=None,
+                   help="Optional openWB password (avoid: visible in the process "
+                        "list; prefer --password-id)")
+    p.add_argument("--password-id", default=None,
+                   help="Checkmk password store reference <id>:<file> for the "
+                        "openWB password")
     p.add_argument("--timeout", type=int, default=20, help="Per-request timeout (s)")
     p.add_argument("--max-chargepoint-id", type=int, default=9,
                    help="Highest chargepoint ID to probe (default 9)")
@@ -67,7 +72,28 @@ def parse_args(argv):
     p.add_argument("--max-pv-id", type=int, default=19,
                    help="Highest PV inverter ID to probe (default 19)")
     p.add_argument("hostname", help="openWB host / address")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.password_id:
+        args.password = lookup_password_store(args.password_id)
+    return args
+
+
+def lookup_password_store(raw):
+    """Resolve a Checkmk password store reference "<id>:<file>".
+
+    Tries the public API first (2.5: cmk.password_store.v1, 2.4:
+    v1_unstable) and falls back to the internal helper of older versions."""
+    for mod in ("cmk.password_store.v1", "cmk.password_store.v1_unstable"):
+        try:
+            return __import__(mod, fromlist=["dereference_secret"]).dereference_secret(raw).reveal()
+        except (ImportError, AttributeError):
+            continue
+    from pathlib import Path
+
+    from cmk.utils import password_store  # pylint: disable=import-outside-toplevel
+
+    pw_id, pw_file = raw.split(":", 1)
+    return password_store.lookup(Path(pw_file), pw_id)
 
 
 class OpenWBClient:

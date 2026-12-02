@@ -36,8 +36,8 @@ needed:
 ## Installation
 
 ```sh
-mkp add openwb-0.0.9.mkp
-mkp enable openwb 0.0.9
+mkp add openwb-0.0.10.mkp
+mkp enable openwb 0.0.10
 ```
 
 Then in Checkmk:
@@ -68,5 +68,12 @@ cmk_addons_plugins/openwb/
   rulesets/            special-agent + check-parameter rulesets
   server_side_calls/   builds the agent command line
 openwb.manifest.temp
-openwb-0.0.9.mkp
+openwb-0.0.10.mkp
 ```
+
+## Changelog
+
+- 0.0.10: Security fix. The optional openWB password is no longer put on
+  the special agent's command line in plain text; the server side call
+  passes a password store reference (`--password-id`) and the agent resolves
+  it itself, so the password does not show up in the process list.

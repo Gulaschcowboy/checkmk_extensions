@@ -41,7 +41,10 @@ def _commands(params: OpenWBParams, host_config: HostConfig
     if params.username:
         args += ["--username", params.username]
     if params.password is not None:
-        args += ["--password", params.password.unsafe()]
+        # Pass a password store reference; the core substitutes "<id>:<file>"
+        # and the agent decrypts it itself, so the password never appears in
+        # the process list or the fetcher configuration.
+        args += ["--password-id", params.password]
     args.append(host_config.primary_ip_config.address)
     yield SpecialAgentCommand(command_arguments=args)
 
