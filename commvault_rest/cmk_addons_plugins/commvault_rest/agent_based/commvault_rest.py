@@ -221,14 +221,59 @@ def _job_types(jobs: list[dict]) -> list[str]:
     return types
 
 
+# Age metric per job type of the data jobs: the types mean very different things (daily
+# incremental vs. weekly synthetic full), so they get separate metrics/graphs. Types not
+# listed share one metric that carries the oldest of their values.
+_AGE_METRICS = {
+    "backup": "commvault_rest_backup_age",
+    "synthetic full": "commvault_rest_synthfull_age",
+    "archive": "commvault_rest_archive_age",
+    "live update": "commvault_rest_liveupdate_age",
+}
+_AGE_METRIC_OTHER = "commvault_rest_other_job_age"
+
+
+def _age_metric(job_type: str) -> str:
+    """Age metric of a job type. Wrapped types like "VM Admin Job(Synthetic Full)" (Virtual
+    Server subclients) use the metric of the type in parentheses."""
+    t = job_type.strip().casefold()
+    if t in _AGE_METRICS:
+        return _AGE_METRICS[t]
+    if t.endswith(")") and "(" in t:
+        return _AGE_METRICS.get(t[t.rindex("(") + 1:-1].strip(), _AGE_METRIC_OTHER)
+    return _AGE_METRIC_OTHER
+
+
+def _type_entry(params, list_key: str, job_type: str) -> dict | None:
+    """First entry of a per-job-type list whose job types contain job_type (case-insensitive)."""
+    wanted = job_type.strip().casefold()
+    for entry in params.get(list_key) or []:
+        if wanted in (t.strip().casefold() for t in entry.get("job_types") or [] if t.strip()):
+            return entry
+    return None
+
+
+def _type_levels(params, list_key: str, value_key: str, job_type: str, global_levels):
+    """Levels for one job type: first matching per-type entry, else the global levels."""
+    entry = _type_entry(params, list_key, job_type)
+    if entry is not None:
+        levels = _levels(entry, value_key)
+        return levels, f"limit for job type '{job_type}'" if levels else f"no limit for job type '{job_type}'"
+    return global_levels, "global limit" if global_levels else "no global limit"
+
+
 def _check_job_list(jobs: list[dict], params, now: float, lookback: int, *, what: str, levels_key: str,
-                    metric: str, success_label: str, running_in_summary: bool) -> CheckResult:
+                    metric: str | None, success_label: str, running_in_summary: bool,
+                    per_type_key: str | None = None) -> CheckResult:
     """Last finished job, active jobs, age of the last successful job and history of one job list.
 
     Some agents run jobs of different types for the same subclient, e.g. Exchange Mailbox
     with 'Archive' (the actual backup) and the much shorter 'Live Update'. Each job type is
     evaluated on its own, otherwise a successful job of one type hides a failed job of the
     other one depending on which finished last.
+
+    metric=None: one age metric per job type (see _AGE_METRICS), otherwise one metric with
+    the oldest value. per_type_key: ruleset list with own age levels per job type.
     """
     finished = [j for j in jobs if j.get("end")]
     running = [j for j in jobs if not j.get("end")]
@@ -258,30 +303,50 @@ def _check_job_list(jobs: list[dict], params, now: float, lookback: int, *, what
                 f"{render.timespan(job.get('elapsed') or 0)}{pending}")
         yield Result(state=State.OK, summary=text) if running_in_summary else Result(state=State.OK, notice=text)
 
-    # One metric per service: with several job types it carries the oldest of the
-    # last successful jobs, i.e. the age that matters for the levels.
-    ages: list[float] = []
+    global_levels = _levels(params, levels_key)
+    # Metric name -> (age, levels); a metric may only be emitted once per service.
+    metric_ages: dict[str, list[tuple[float, Any]]] = {}
     for jtype in types:
         typed = [j for j in finished if (j.get("type") or "") == jtype]
         tname = f"{jtype or 'unknown type'} " if per_type else ""
         success = next((j for j in typed if _is_success(j.get("status", ""))), None)
         if success:
             age = _age(success["end"], now)
-            ages.append(age)
             label = f"{success_label} ({jtype or 'unknown type'})" if per_type else success_label
-            yield from check_levels(
-                age,
-                levels_upper=_levels(params, levels_key),
-                metric_name=None if per_type else metric,
-                render_func=render.timespan,
-                label=label,
-            )
+            if per_type_key and params.get(per_type_key):
+                # Only with per-type levels configured: show where the levels come from.
+                levels, source = _type_levels(params, per_type_key, "max_age", jtype, global_levels)
+                res = next(iter(check_levels(age, levels_upper=levels, render_func=render.timespan,
+                                             label=label)))
+                yield Result(state=res.state, summary=f"{res.summary} [{source}]")
+            else:
+                levels = global_levels
+                yield from check_levels(age, levels_upper=levels, render_func=render.timespan, label=label)
+            metric_ages.setdefault(metric or _age_metric(jtype), []).append((age, levels))
         else:
             yield Result(state=State(params.get("state_no_success", 1)),
                          summary=(f"No successful {tname}{what}job within the lookback period "
                                   f"({render.timespan(lookback)})"))
-    if per_type and ages:
-        yield Metric(metric, max(ages))
+
+    # Job types with own levels and a 'missing' state are expected: without a finished job
+    # of that type in the lookback period they would otherwise vanish from the service.
+    if per_type_key:
+        present = {t.strip().casefold() for t in types}
+        for entry in params.get(per_type_key) or []:
+            if entry.get("state_missing") is None:
+                continue
+            for jtype in (t.strip() for t in entry.get("job_types") or []):
+                if jtype and jtype.casefold() not in present:
+                    present.add(jtype.casefold())
+                    yield Result(state=State(entry["state_missing"]),
+                                 summary=(f"No finished {jtype} {what}job within the lookback period "
+                                          f"({render.timespan(lookback)})"))
+
+    for name, values in metric_ages.items():
+        if len(values) == 1 and values[0][1]:  # levels only if the metric belongs to one job type
+            yield Metric(name, values[0][0], levels=values[0][1][1])
+        else:
+            yield Metric(name, max(age for age, _levels in values))
 
     for jtype in types if per_type else [None]:
         typed = finished if jtype is None else [j for j in finished if (j.get("type") or "") == jtype]
@@ -307,8 +372,8 @@ def check_jobs(item: str, params, section) -> CheckResult:
     now = time.time()
     if jobs:
         yield from _check_job_list(jobs, params, now, lookback, what="", levels_key="max_age_success",
-                                   metric="commvault_rest_backup_age", success_label="Last successful job",
-                                   running_in_summary=True)
+                                   metric=None, success_label="Last successful job",
+                                   running_in_summary=True, per_type_key="max_age_success_per_type")
     else:
         yield Result(state=State(params.get("state_no_job", 1)),
                      summary=(f"No data backup job (only transaction log jobs) within the lookback period "
@@ -347,13 +412,7 @@ def _active_label(job: dict) -> str:
 
 def _runtime_levels(params, job_type: str, global_levels):
     """Levels for one active job: first matching per-type entry, else the global levels."""
-    wanted = job_type.strip().casefold()
-    for entry in params.get("max_runtime_per_type") or []:
-        types = [t.strip() for t in entry.get("job_types") or [] if t.strip()]
-        if wanted in (t.casefold() for t in types):
-            levels = _levels(entry, "max_runtime")
-            return levels, f"limit for job type '{job_type}'" if levels else f"no limit for job type '{job_type}'"
-    return global_levels, "global limit" if global_levels else "no global limit"
+    return _type_levels(params, "max_runtime_per_type", "max_runtime", job_type, global_levels)
 
 
 def check_active_jobs(params, section) -> CheckResult:

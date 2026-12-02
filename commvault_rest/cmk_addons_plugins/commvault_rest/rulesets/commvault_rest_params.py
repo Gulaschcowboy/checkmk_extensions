@@ -70,6 +70,54 @@ def _job_form():
                 "older successful jobs are reported as 'no successful job'. "
                 "SQL transaction log jobs are not counted here, see the next option.",
             ),
+            "max_age_success_per_type": DictElement(
+                required=False,
+                parameter_form=List(
+                    title=Title("Maximum age of the last successful job per job type"),
+                    help_text=Help(
+                        "Own age levels for specific job types, e.g. a daily 'Backup' and a weekly "
+                        "'Synthetic Full' of the same subclient. The job type is compared with the type "
+                        "reported by the Commvault API (case-insensitive, exact name), the first matching "
+                        "entry wins. Job types without an entry use 'Maximum age of the last successful "
+                        "job'. The service details show the type of every job. Examples: Backup, "
+                        "Synthetic Full, Archive, Live Update. Choose 'No levels' to skip the age check "
+                        "for a job type. Only jobs within the lookback period of the special agent are "
+                        "known (default 7 days): for weekly jobs set it to at least 9-10 days, otherwise "
+                        "the last job drops out of the period before the next one runs."
+                    ),
+                    element_template=Dictionary(
+                        elements={
+                            "job_types": DictElement(
+                                required=True,
+                                parameter_form=List(
+                                    title=Title("Job types"),
+                                    element_template=String(
+                                        title=Title("Job type"),
+                                        custom_validate=(LengthInRange(min_value=1),),
+                                    ),
+                                    custom_validate=(LengthInRange(min_value=1),),
+                                ),
+                            ),
+                            "max_age": DictElement(
+                                required=True,
+                                parameter_form=SimpleLevels(
+                                    title=Title("Maximum age of the last successful job"),
+                                    level_direction=LevelDirection.UPPER,
+                                    form_spec_template=TimeSpan(displayed_magnitudes=_MAGNITUDES),
+                                    prefill_fixed_levels=DefaultValue((8 * 86400.0, 9 * 86400.0)),
+                                ),
+                            ),
+                            "state_missing": _state(
+                                "State if no job of this type finished within the lookback period",
+                                ServiceState.WARN,
+                                "Without this option a job type that has no finished job within the "
+                                "lookback period is simply not shown. Enable it only if the rule matches "
+                                "subclients that really run this job type.",
+                            ),
+                        }
+                    ),
+                ),
+            ),
             "max_age_log_success": DictElement(
                 required=False,
                 parameter_form=SimpleLevels(

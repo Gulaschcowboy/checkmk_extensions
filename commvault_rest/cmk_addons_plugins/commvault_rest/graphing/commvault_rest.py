@@ -12,6 +12,19 @@ metric_commvault_rest_duration = Metric(
     name="commvault_rest_duration", title=Title("Agent run time"), unit=_TIME, color=Color.BLUE)
 metric_commvault_rest_backup_age = Metric(
     name="commvault_rest_backup_age", title=Title("Age of last successful backup"), unit=_TIME, color=Color.ORANGE)
+# Further job types of the job service, each in its own graph with its own levels.
+metric_commvault_rest_synthfull_age = Metric(
+    name="commvault_rest_synthfull_age", title=Title("Age of last successful synthetic full"), unit=_TIME,
+    color=Color.PURPLE)
+metric_commvault_rest_archive_age = Metric(
+    name="commvault_rest_archive_age", title=Title("Age of last successful archive job"), unit=_TIME,
+    color=Color.BROWN)
+metric_commvault_rest_liveupdate_age = Metric(
+    name="commvault_rest_liveupdate_age", title=Title("Age of last successful live update"), unit=_TIME,
+    color=Color.CYAN)
+metric_commvault_rest_other_job_age = Metric(
+    name="commvault_rest_other_job_age", title=Title("Age of last successful job of other types"), unit=_TIME,
+    color=Color.GRAY)
 metric_commvault_rest_log_backup_age = Metric(
     name="commvault_rest_log_backup_age", title=Title("Age of last successful SQL transaction log backup"),
     unit=_TIME, color=Color.DARK_ORANGE)
