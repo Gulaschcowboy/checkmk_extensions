@@ -23,9 +23,12 @@ class OPNsenseParams(BaseModel):
 
 def _commands(params: OPNsenseParams, host_config: HostConfig
               ) -> Iterable[SpecialAgentCommand]:
+    # Credentials are passed as password store references; the core
+    # substitutes "<id>:<file>" and the agent decrypts them itself, so the
+    # secrets never appear in the process list or the fetcher configuration.
     args: list = [
-        "--api-key", params.api_key.unsafe(),
-        "--api-secret", params.api_secret.unsafe(),
+        "--api-key-id", params.api_key,
+        "--api-secret-id", params.api_secret,
         "--port", str(params.port),
         "--timeout", str(params.timeout),
         "--audit-interval", str(params.audit_interval),

@@ -56,8 +56,16 @@ from urllib.request import Request, urlopen
 
 def parse_args(argv):
     p = argparse.ArgumentParser(description="Checkmk OPNsense special agent")
-    p.add_argument("--api-key", required=True, help="OPNsense API key")
-    p.add_argument("--api-secret", required=True, help="OPNsense API secret")
+    p.add_argument("--api-key", default=None,
+                   help="OPNsense API key (avoid: visible in the process list; "
+                        "prefer --api-key-id)")
+    p.add_argument("--api-secret", default=None,
+                   help="OPNsense API secret (avoid: visible in the process list; "
+                        "prefer --api-secret-id)")
+    p.add_argument("--api-key-id", default=None,
+                   help="Checkmk password store reference <id>:<file> for the API key")
+    p.add_argument("--api-secret-id", default=None,
+                   help="Checkmk password store reference <id>:<file> for the API secret")
     p.add_argument("--port", type=int, default=8443, help="HTTPS port (default 8443)")
     p.add_argument("--no-cert-check", action="store_true",
                    help="Disable TLS certificate verification (self-signed)")
@@ -68,7 +76,34 @@ def parse_args(argv):
                    help="Trigger a firmware update check every N minutes "
                         "(0 = never, only read the cached result; default 120)")
     p.add_argument("hostname", help="OPNsense host / address")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.api_key_id:
+        args.api_key = lookup_password_store(args.api_key_id)
+    if args.api_secret_id:
+        args.api_secret = lookup_password_store(args.api_secret_id)
+    if not args.api_key:
+        p.error("one of --api-key-id / --api-key is required")
+    if not args.api_secret:
+        p.error("one of --api-secret-id / --api-secret is required")
+    return args
+
+
+def lookup_password_store(raw):
+    """Resolve a Checkmk password store reference "<id>:<file>".
+
+    Tries the public API first (2.5: cmk.password_store.v1, 2.4:
+    v1_unstable) and falls back to the internal helper of older versions."""
+    for mod in ("cmk.password_store.v1", "cmk.password_store.v1_unstable"):
+        try:
+            return __import__(mod, fromlist=["dereference_secret"]).dereference_secret(raw).reveal()
+        except (ImportError, AttributeError):
+            continue
+    from pathlib import Path
+
+    from cmk.utils import password_store  # pylint: disable=import-outside-toplevel
+
+    pw_id, pw_file = raw.split(":", 1)
+    return password_store.lookup(Path(pw_file), pw_id)
 
 
 def make_context(no_cert_check):

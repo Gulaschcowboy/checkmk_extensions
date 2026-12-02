@@ -130,6 +130,11 @@ health and temperature are reported.
 
 ## Changelog
 
+- 1.2.2: Security fix. API key and API secret are no longer put on the
+  special agent's command line in plain text; the server side call passes
+  password store references (`--api-key-id`, `--api-secret-id`) and the
+  agent resolves them itself, so the credentials do not show up in the
+  process list.
 - 1.2.1: Fix [#7](https://github.com/Gulaschcowboy/checkmk_extensions/issues/7):
   - The agent no longer triggers a firmware update check (mirror probe) on
     every run, only every `--firmware-check-interval` minutes (default 120,
