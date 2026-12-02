@@ -37,8 +37,8 @@ One host runs the special agent against the PBS API; services are auto-discovere
 ## Installation
 
 ```sh
-mkp add proxmox_backup_server_api-1.1.7.mkp
-mkp enable proxmox_backup_server_api 1.1.7
+mkp add proxmox_backup_server_api-1.1.8.mkp
+mkp enable proxmox_backup_server_api 1.1.8
 ```
 
 Then in Checkmk:
@@ -80,6 +80,10 @@ The `PBS Backup Age` service has its own two rulesets:
 
 ## Changelog
 
+- **1.1.8** — Security fix: the API token secret is no longer put on the
+  special agent's command line in plain text. The server side call passes a
+  password store reference (`--token-secret-id`) and the agent resolves it
+  itself, so the secret does not show up in the process list.
 - **1.1.7** — Fixed a false `CRIT` on the `PBS Datastore` check: PBS does not
   clear or recompute `estimated_full_date` once a growth trend flattens or
   reverses (e.g. after pruning), so a past timestamp could be stale forecast
@@ -106,5 +110,5 @@ cmk_addons_plugins/proxmox_backup_server_api/
   rulesets/           special-agent + check-parameter rulesets
   server_side_calls/  builds the agent command line
 proxmox_backup_server_api.manifest.temp
-proxmox_backup_server_api-1.1.7.mkp
+proxmox_backup_server_api-1.1.8.mkp
 ```

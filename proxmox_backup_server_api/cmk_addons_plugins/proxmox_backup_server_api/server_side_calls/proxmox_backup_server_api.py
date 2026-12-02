@@ -25,7 +25,10 @@ def _commands(params: PBSParams, host_config: HostConfig
               ) -> Iterable[SpecialAgentCommand]:
     args: list = [
         "--token-id", params.token_id,
-        "--token-secret", params.token_secret.unsafe(),
+        # Password store reference; the core substitutes "<id>:<file>" and
+        # the agent decrypts it itself, so the secret never appears in the
+        # process list or the fetcher configuration.
+        "--token-secret-id", params.token_secret,
         "--port", str(params.port),
         "--node", params.node,
         "--task-limit", str(params.task_limit),

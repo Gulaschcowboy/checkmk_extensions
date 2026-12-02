@@ -29,7 +29,12 @@ def parse_args(argv):
     p = argparse.ArgumentParser(description="Checkmk Proxmox Backup Server agent")
     p.add_argument("--token-id", required=True,
                    help="API token ID, e.g. root@pam!checkmk")
-    p.add_argument("--token-secret", required=True, help="API token secret")
+    p.add_argument("--token-secret", default=None,
+                   help="API token secret (avoid: visible in the process "
+                        "list; prefer --token-secret-id)")
+    p.add_argument("--token-secret-id", default=None,
+                   help="Checkmk password store reference <id>:<file> for "
+                        "the API token secret")
     p.add_argument("--port", type=int, default=8007,
                    help="HTTPS port (default 8007)")
     p.add_argument("--node", default="localhost",
@@ -41,7 +46,30 @@ def parse_args(argv):
     p.add_argument("--timeout", type=int, default=20,
                    help="Per-request timeout (s)")
     p.add_argument("hostname", help="PBS host / address")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.token_secret_id:
+        args.token_secret = lookup_password_store(args.token_secret_id)
+    if not args.token_secret:
+        p.error("one of --token-secret-id / --token-secret is required")
+    return args
+
+
+def lookup_password_store(raw):
+    """Resolve a Checkmk password store reference "<id>:<file>".
+
+    Tries the public API first (2.5: cmk.password_store.v1, 2.4:
+    v1_unstable) and falls back to the internal helper of older versions."""
+    for mod in ("cmk.password_store.v1", "cmk.password_store.v1_unstable"):
+        try:
+            return __import__(mod, fromlist=["dereference_secret"]).dereference_secret(raw).reveal()
+        except (ImportError, AttributeError):
+            continue
+    from pathlib import Path
+
+    from cmk.utils import password_store  # pylint: disable=import-outside-toplevel
+
+    pw_id, pw_file = raw.split(":", 1)
+    return password_store.lookup(Path(pw_file), pw_id)
 
 
 def make_context(no_cert_check):
