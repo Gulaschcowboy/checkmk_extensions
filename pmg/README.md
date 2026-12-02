@@ -59,8 +59,8 @@ cmk_addons_plugins/pmg/
 ## Install
 
 ```
-mkp add pmg-1.1.0.mkp
-mkp enable pmg 1.1.0
+mkp add pmg-1.1.1.mkp
+mkp enable pmg 1.1.1
 ```
 
 Then create a host for the PMG node and add a rule under
@@ -85,6 +85,11 @@ performs read-only GET calls.
 
 ## Changelog
 
+- **1.1.1**
+  - Security fix: the PMG password is no longer put on the special agent's
+    command line in plain text. The server side call passes a password
+    store reference (`--password-id`) and the agent resolves it itself, so
+    the password does not show up in the process list.
 - **1.1.0**
   - Defaults for "PMG mail statistics" (Junk/Spam/Virus ratio) changed
     from fixed WARN/CRIT thresholds to `no_levels` (no default

@@ -23,9 +23,12 @@ class PMGParams(BaseModel):
 
 def _commands(params: PMGParams, host_config: HostConfig
               ) -> Iterable[SpecialAgentCommand]:
+    # The password is passed as a password store reference; the core
+    # substitutes "<id>:<file>" and the agent decrypts it itself, so the
+    # password never appears in the process list or the fetcher configuration.
     args: list = [
         "--username", params.username,
-        "--password", params.password.unsafe(),
+        "--password-id", params.password,
         "--realm", params.realm,
         "--port", str(params.port),
         "--timeout", str(params.timeout),
