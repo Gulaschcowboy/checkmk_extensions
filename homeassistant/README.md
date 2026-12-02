@@ -40,7 +40,7 @@ cmk_addons_plugins/homeassistant/
 
 ## Setup
 
-1. Install the package: `mkp add homeassistant-0.2.5.mkp && mkp enable homeassistant 0.2.5`.
+1. Install the package: `mkp add homeassistant-0.2.6.mkp && mkp enable homeassistant 0.2.6`.
 2. Create a Home Assistant **long-lived access token** (Home Assistant →
    profile → Security → Long-lived access tokens).
 3. In the Checkmk GUI: **Setup › Agents › Other integrations › Home
@@ -68,6 +68,10 @@ cmk_addons_plugins/homeassistant/
 
 ## Changelog
 
+- **0.2.6** — Security fix: the access token is no longer put on the special
+  agent's command line in plain text. The server side call passes a password
+  store reference (`--token-id`) and the agent resolves it itself, so the
+  token does not show up in the process list.
 - **0.2.5** — Make description compatible with Checkmk Exchange.
 
 ## Verified against

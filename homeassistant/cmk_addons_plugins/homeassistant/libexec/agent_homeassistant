@@ -27,7 +27,7 @@ from urllib.parse import urlparse
 
 import requests
 
-VERSION = "0.2.4"
+VERSION = "0.2.6"
 
 
 class AgentError(RuntimeError):
@@ -569,7 +569,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Checkmk special agent for Home Assistant")
     parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--url", required=True, help="Home Assistant base URL")
-    parser.add_argument("--token", required=True, help="Home Assistant long-lived access token")
+    parser.add_argument("--token", default=None,
+                        help="Home Assistant long-lived access token (avoid: "
+                             "visible in the process list; prefer --token-id)")
+    parser.add_argument("--token-id", default=None,
+                        help="Checkmk password store reference <id>:<file> "
+                             "for the long-lived access token")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--no-verify-tls", action="store_true")
     parser.add_argument("--domains", default="sensor,binary_sensor")
@@ -580,7 +585,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-hosts", type=int, default=150)
     parser.add_argument("--max-entities", type=int, default=450)
     parser.add_argument("--stale-after", type=float, default=0.0)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.token_id:
+        args.token = lookup_password_store(args.token_id)
+    if not args.token:
+        parser.error("one of --token-id / --token is required")
+    return args
+
+
+def lookup_password_store(raw: str) -> str:
+    """Resolve a Checkmk password store reference "<id>:<file>".
+
+    Tries the public API first (2.5: cmk.password_store.v1, 2.4:
+    v1_unstable) and falls back to the internal helper of older versions."""
+    for mod in ("cmk.password_store.v1", "cmk.password_store.v1_unstable"):
+        try:
+            return __import__(mod, fromlist=["dereference_secret"]).dereference_secret(raw).reveal()
+        except (ImportError, AttributeError):
+            continue
+    from pathlib import Path
+
+    from cmk.utils import password_store  # pylint: disable=import-outside-toplevel
+
+    pw_id, pw_file = raw.split(":", 1)
+    return password_store.lookup(Path(pw_file), pw_id)
 
 
 def main(argv: list[str] | None = None) -> int:

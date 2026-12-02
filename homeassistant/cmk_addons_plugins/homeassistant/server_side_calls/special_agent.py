@@ -7,7 +7,10 @@ from cmk.server_side_calls.v1 import SpecialAgentCommand, SpecialAgentConfig, no
 def _agent_arguments(params, host_config):
     args = [
         "--url", str(params["url"]),
-        "--token", params["token"].unsafe(),
+        # Password store reference; the core substitutes "<id>:<file>" and
+        # the agent decrypts it itself, so the token never appears in the
+        # process list or the fetcher configuration.
+        "--token-id", params["token"],
         "--domains", str(params.get("domains", "sensor,binary_sensor")),
         "--host-prefix", str(params.get("host_prefix", "ha-")),
         "--timeout", str(params.get("timeout", 10.0)),
