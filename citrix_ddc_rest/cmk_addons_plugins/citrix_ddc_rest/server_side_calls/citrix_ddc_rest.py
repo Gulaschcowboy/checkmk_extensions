@@ -31,7 +31,10 @@ def _commands(params: CitrixDdcRestParams, host_config: HostConfig) -> Iterable[
         "--ddc", ddc_address,
         "--port", str(params.port),
         "--user", params.user,
-        "--password", params.password.unsafe(),
+        # Password store reference; the core substitutes "<id>:<file>" and
+        # the agent decrypts it itself, so the password never appears in the
+        # process list or the fetcher configuration.
+        "--password-id", params.password,
         "--timeout", str(params.timeout),
         "--max-machines", str(params.max_machines),
         "--max-sessions", str(params.max_sessions),

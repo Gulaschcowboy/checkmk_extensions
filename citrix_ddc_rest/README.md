@@ -61,6 +61,10 @@ IP address). The password can be stored in the Checkmk password store.
 
 ## Changelog
 
+- **1.0.2** — Security fix: the password is no longer put on the special
+  agent's command line in plain text. The server side call passes a password
+  store reference (`--password-id`) and the agent resolves it itself, so the
+  password does not show up in the process list.
 - **1.0.1** — Always emit the `Controller` and `HostingServer` lines in `citrix_state` (empty when unknown, like `citrix_farm.ps1`). Fixes a `KeyError: 'controller'` crash of the built-in "Citrix Controller" / "Citrix Hosting Server" checks for powered-off or unregistered machines.
 - **1.0.0** — Initial release.
 
