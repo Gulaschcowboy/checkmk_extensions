@@ -162,10 +162,26 @@ def check_opnsense_memory(params, section):
                 pass
         if s_total > 0:
             s_pct = 100.0 * s_used / s_total
-            yield Result(state=State.OK,
-                         summary="Swap: %s of %s (%.1f%%)"
-                         % (render.bytes(s_used), render.bytes(s_total), s_pct))
-            yield Metric("swap_used", s_used, boundaries=(0, s_total))
+            swap_levels = params.get("swap_levels", ("no_levels", None))
+            s_result = next(
+                r for r in check_levels(
+                    s_pct,
+                    levels_upper=swap_levels,
+                    render_func=lambda v: "%.1f%%" % v,
+                )
+                if isinstance(r, Result)
+            )
+            yield Result(state=s_result.state,
+                         summary="Swap: %s of %s (%s)"
+                         % (render.bytes(s_used), render.bytes(s_total),
+                            s_result.summary))
+            if swap_levels[0] == "fixed":
+                s_warn, s_crit = swap_levels[1]
+                yield Metric("swap_used", s_used,
+                             levels=(s_total * s_warn / 100, s_total * s_crit / 100),
+                             boundaries=(0, s_total))
+            else:
+                yield Metric("swap_used", s_used, boundaries=(0, s_total))
 
 
 check_plugin_opnsense_memory = CheckPlugin(
@@ -174,7 +190,10 @@ check_plugin_opnsense_memory = CheckPlugin(
     service_name="OPNsense Memory",
     discovery_function=discover_opnsense_memory,
     check_function=check_opnsense_memory,
-    check_default_parameters={"levels": ("fixed", (80.0, 90.0))},
+    check_default_parameters={
+        "levels": ("fixed", (80.0, 90.0)),
+        "swap_levels": ("fixed", (25.0, 50.0)),
+    },
     check_ruleset_name="opnsense_memory",
 )
 

@@ -12,7 +12,7 @@ produces the following services:
 | `opnsense_firmware` | Firmware version and pending-update status            |
 | `opnsense_services` | One service per OPNsense daemon (auto-discovered)     |
 | `opnsense_system`   | System status, uptime and load average               |
-| `opnsense_memory`   | RAM and swap usage (registered in `opnsense_system.py`)|
+| `opnsense_memory`   | RAM and swap usage with levels (registered in `opnsense_system.py`)|
 | `opnsense_disk`     | One service per mounted filesystem                    |
 | `opnsense_smart`    | One service per physical disk (SMART health, temperature, SSD life) |
 | `opnsense_temperature` | One service per temperature sensor (CPU cores, ACPI zones) |
@@ -130,6 +130,11 @@ health and temperature are reported.
 
 ## Changelog
 
+- 1.2.3: Swap usage is now evaluated in `opnsense_memory` instead of being
+  informational only. Default levels are 25 % (`WARN`) / 50 % (`CRIT`) of the
+  total swap space; they can be changed or disabled through the new
+  *Swap usage levels* parameter of the *OPNsense memory usage* rule. The
+  `swap_used` metric now carries the corresponding levels in bytes.
 - 1.2.2: Security fix. API key and API secret are no longer put on the
   special agent's command line in plain text; the server side call passes
   password store references (`--api-key-id`, `--api-secret-id`) and the

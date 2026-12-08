@@ -52,21 +52,25 @@ rule_spec_opnsense_services = CheckParameters(
 
 
 # --- Memory ---------------------------------------------------------------
-def _pct_levels(title):
+def _pct_levels(title, prefill=(80.0, 90.0)):
     return DictElement(
         required=False,
         parameter_form=SimpleLevels(
             title=title,
             level_direction=LevelDirection.UPPER,
             form_spec_template=Float(unit_symbol="%"),
-            prefill_fixed_levels=DefaultValue((80.0, 90.0)),
+            prefill_fixed_levels=DefaultValue(prefill),
         ),
     )
 
 
 def _memory_form():
     return Dictionary(
-        elements={"levels": _pct_levels(Title("Memory usage levels"))}
+        elements={
+            "levels": _pct_levels(Title("Memory usage levels")),
+            "swap_levels": _pct_levels(Title("Swap usage levels"),
+                                       prefill=(25.0, 50.0)),
+        }
     )
 
 
