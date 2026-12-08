@@ -11,9 +11,15 @@ description:
  {/api/diagnostics/system/systemSwap} REST API endpoints.
 
  The service turns {WARN} or {CRIT} when the used memory in percent exceeds the
- configured levels. The default levels are 80% ({WARN}) and 90% ({CRIT}) and
- can be adjusted through the rule "OPNsense memory usage". Swap usage is
- reported for informational purposes and as a metric.
+ configured levels. The default levels are 80% ({WARN}) and 90% ({CRIT}).
+
+ Swap usage is evaluated the same way, with default levels of 25% ({WARN}) and
+ 50% ({CRIT}) of the total swap space. A firewall should hardly swap at all in
+ normal operation, so sustained swap usage usually points to a memory-hungry
+ service (e.g. Suricata with a large ruleset).
+
+ Both levels can be adjusted (or disabled) through the rule
+ "OPNsense memory usage". If no swap is configured, only RAM is checked.
 
 item:
  This check has no item; exactly one service is created per host.
