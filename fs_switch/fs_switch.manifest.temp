@@ -1,0 +1,23 @@
+{'author': 'Alex Wilms',
+ 'description': 'SNMP hardware monitoring for FS.COM switches running FSOS (e.g. '
+                'S3400C-24MG4S-P): CPU utilization, memory, temperature sensors, '
+                'fan speeds, voltage rails and the device-reported fan/voltage '
+                'status, plus the FSOS version in the HW/SW '
+                'inventory. Uses the FS health subtree, because the standard '
+                'HOST-RESOURCES and ENTITY-SENSOR MIBs are empty on these '
+                'switches. Interfaces stay with the built-in checks.',
+ 'download_url': 'https://github.com/Gulaschcowboy/checkmk_extensions',
+ 'files': {'cmk_addons_plugins': ['fs_switch/agent_based/fs_switch.py',
+                                  'fs_switch/agent_based/fs_switch_inventory.py',
+                                  'fs_switch/checkman/fs_switch_cpu',
+                                  'fs_switch/checkman/fs_switch_fan',
+                                  'fs_switch/checkman/fs_switch_hw_status',
+                                  'fs_switch/checkman/fs_switch_mem',
+                                  'fs_switch/checkman/fs_switch_temp',
+                                  'fs_switch/checkman/fs_switch_voltage']},
+ 'name': 'fs_switch',
+ 'title': 'FS.COM switches (FSOS): CPU, memory, temperature, fans, voltages',
+ 'version': '1.0.0',
+ 'version.min_required': '2.3.0p1',
+ 'version.packaged': 'hermes',
+ 'version.usable_until': None}

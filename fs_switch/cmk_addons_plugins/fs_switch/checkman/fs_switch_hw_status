@@ -1,0 +1,19 @@
+title: FS.COM switch: Hardware status
+agents: snmp
+catalog: hw/network/fs
+license: GPLv2
+distribution: check_mk
+
+description:
+ This check shows the overall fan and voltage status reported by the
+ switch (OIDs .1.3.6.1.4.1.52642.1.1.1.888.3.2.0 and .4.2.0).
+ {OK} if the status is "Normal", {CRIT} for any other value, {UNKNOWN} if
+ the device reports no status.
+
+ Supported devices: FS.COM switches running FSOS that provide the FS health
+ subtree .1.3.6.1.4.1.52642.1.1.1.888 (verified on S3400C-24MG4S-P, FSOS 3.6.7).
+ On a stack, the values are the ones the device reports for the stack as a
+ whole (usually the master unit).
+
+discovery:
+ One service if the switch reports a fan or voltage status.

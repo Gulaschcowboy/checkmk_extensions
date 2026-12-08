@@ -1,0 +1,24 @@
+title: FS.COM switch: Temperature
+agents: snmp
+catalog: hw/network/fs
+license: GPLv2
+distribution: check_mk
+
+description:
+ This check monitors the temperature sensors of the switch. The device
+ reports them as one text value (e.g. "T1 38.0C, T2 36.25C, T3 36.25C"),
+ which is split into one service per sensor.
+
+ Levels are configured with the generic "Temperature" rule. The device does
+ not report thresholds; default levels are 60 / 70 C.
+
+ Supported devices: FS.COM switches running FSOS that provide the FS health
+ subtree .1.3.6.1.4.1.52642.1.1.1.888 (verified on S3400C-24MG4S-P, FSOS 3.6.7).
+ On a stack, the values are the ones the device reports for the stack as a
+ whole (usually the master unit).
+
+item:
+ The sensor name as reported by the device, e.g. {T1}.
+
+discovery:
+ One service per temperature sensor.
